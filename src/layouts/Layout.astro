@@ -4,6 +4,7 @@ import { Show, UserButton, SignInButton } from "@clerk/astro/components";
 import RadioPlayer from '../components/RadioPlayer.astro';
 import '../styles/tokens.css';
 import SeoHead from '../components/seo/SeoHead.astro';
+import CookieBanner from '../components/CookieBanner.astro';
 import type { SeoInput } from '../lib/seo';
 
 interface Props extends Partial<Omit<SeoInput, 'title'>> {
@@ -107,9 +108,16 @@ const { title, viewportFit = false, bare = false, ...seo } = Astro.props;
         </a>
 
         <Show when="signed-out">
-          <SignInButton mode="modal" class="login-btn">
-            <span class="btn-rune">✦</span> Войти
-          </SignInButton>
+          <div class="auth-login-block">
+            <SignInButton mode="modal" class="login-btn" title="Войти или зарегистрироваться в МоррисГраде">
+              <span class="btn-rune">✦</span> Войти
+            </SignInButton>
+            <p class="auth-legal">
+              <a href="/privacy" title="Политика обработки персональных данных">Политика</a>
+              <span aria-hidden="true"> · </span>
+              <a href="/soglasie" title="Согласие на обработку персональных данных — отдельный документ">Согласие</a>
+            </p>
+          </div>
         </Show>
 
         <Show when="signed-in">
@@ -166,12 +174,15 @@ const { title, viewportFit = false, bare = false, ...seo } = Astro.props;
 
       <p class="copy">&copy; 2026 Lorin Death • Alex Seylor production</p>
       <div class="footer-links">
-        <a href="/changelog-site" class="site-version-link">
+        <a href="/changelog-site" class="site-version-link" title="Открыть хроники обновлений МоррисГрада">
           <span class="link-bullet">❖</span> Хроники обновлений МоррисГрада
         </a>
+        <a href="/privacy" class="site-version-link" title="Открыть политику обработки персональных данных">Политика обработки персональных данных</a>
+        <a href="/soglasie" class="site-version-link" title="Открыть согласие на обработку персональных данных">Согласие</a>
       </div>
     </footer>
     </>}
+    <CookieBanner />
 
     <script>
       document.addEventListener('astro:page-load', () => {
@@ -507,6 +518,11 @@ const { title, viewportFit = false, bare = false, ...seo } = Astro.props;
     transform: translateY(-2px);
   }
 
+  .auth-login-block { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .auth-legal { margin: 0; font-size: 0.68rem; line-height: 1.3; color: var(--text-muted); text-align: right; }
+  .auth-legal a { color: var(--text-muted); text-decoration: none; }
+  .auth-legal a:hover { color: var(--accent-gold); text-decoration: underline; }
+
   .profile-link {
     color: var(--text-main);
     text-decoration: none;
@@ -530,6 +546,10 @@ const { title, viewportFit = false, bare = false, ...seo } = Astro.props;
   .footer-nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem 1.1rem; margin: 0 auto 1.2rem; max-width: 760px; font-size: 0.9rem; }
   .footer-nav a { color: var(--text-muted); text-decoration: none; transition: color 0.2s; display: inline-block; min-height: 24px; padding: 0.2rem 0.15rem; line-height: 1.4; }
   .footer-nav a:hover { color: var(--accent-gold); }
+  .footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem 1.2rem; margin: 0.4rem auto 0; max-width: 760px; }
+  .site-version-link { color: var(--text-muted); text-decoration: none; font-size: 0.82rem; }
+  .site-version-link:hover { color: var(--accent-gold); }
+  .copy { color: var(--text-muted); font-size: 0.82rem; text-align: center; margin: 0 0 0.8rem; }
   /* Только для читалок и поисковиков (заголовок страницы без визуального дубля) */
   .sr-only, .f-sr { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   .site-bell {
