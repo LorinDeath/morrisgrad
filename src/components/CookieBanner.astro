@@ -1,0 +1,217 @@
+---
+// Баннер согласия на cookie и сторонние виджеты. Выбор хранится только в этом браузере (localStorage).
+const STORAGE = "mg_cookie_consent";
+---
+
+<div id="mg-cookie-banner" class="mg-cookie-banner" hidden role="dialog" aria-labelledby="mg-cookie-title" aria-describedby="mg-cookie-text">
+  <div class="mg-cookie-inner">
+    <div class="mg-cookie-copy">
+      <p id="mg-cookie-title" class="mg-cookie-title">Файлы cookie</p>
+      <p id="mg-cookie-text" class="mg-cookie-text">
+        Чтобы сайт и вход в аккаунт работали, мы используем необходимые файлы cookie (сессия Clerk и служебные настройки).
+        Виджеты YouTube и Ridero подгружаются только с вашего согласия. Аналитических счётчиков (Яндекс.Метрика, Google Analytics) на сайте нет.
+        Подробности — в <a href="/privacy#cookies" title="Открыть раздел о cookie в политике обработки персональных данных">политике обработки персональных данных</a>.
+      </p>
+    </div>
+    <div class="mg-cookie-actions">
+      <a class="mg-cookie-link" href="/privacy#cookies" title="Открыть политику обработки персональных данных, раздел о cookie">Подробнее</a>
+      <button type="button" id="mg-cookie-necessary" class="mg-cookie-btn mg-cookie-btn-ghost" title="Оставить только необходимые cookie. Виджеты YouTube и Ridero не загрузятся">Только необходимые</button>
+      <button type="button" id="mg-cookie-accept" class="mg-cookie-btn mg-cookie-btn-gold" title="Разрешить необходимые cookie и загрузку виджетов YouTube и Ridero">Принять все</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORAGE = "mg_cookie_consent";
+  const EMBED_RE = /youtube\.com|youtube-nocookie\.com|ridero\.ru/i;
+
+  type Consent = { v: 1; necessary: true; optional: boolean; at: number };
+
+  const read = (): Consent | null => {
+    try {
+      const raw = localStorage.getItem(STORAGE);
+      if (!raw) return null;
+      const o = JSON.parse(raw);
+      if (o && o.v === 1 && typeof o.optional === "boolean") return o as Consent;
+    } catch { /* приватный режим или битый JSON */ }
+    return null;
+  };
+
+  const write = (optional: boolean) => {
+    const val: Consent = { v: 1, necessary: true, optional, at: Date.now() };
+    try { localStorage.setItem(STORAGE, JSON.stringify(val)); } catch { /* приватный режим */ }
+    document.dispatchEvent(new CustomEvent("mg-cookie-consent", { detail: val }));
+  };
+
+  const placeholder = (iframe: HTMLIFrameElement) => {
+    if (iframe.dataset.mgEmbed === "1") return;
+    const src = iframe.getAttribute("src") || iframe.getAttribute("data-src") || "";
+    if (!EMBED_RE.test(src)) return;
+    iframe.dataset.mgEmbed = "1";
+    iframe.dataset.mgSrc = src;
+    const wrap = document.createElement("div");
+    wrap.className = "mg-embed-ph";
+    const isYt = /youtube/i.test(src);
+    const label = isYt ? "Видео YouTube" : "Виджет книги Ridero";
+    wrap.innerHTML = `<p>${label} загружается только с вашего согласия.</p>`;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "mg-cookie-btn mg-cookie-btn-gold";
+    btn.textContent = "Загрузить";
+    btn.title = isYt
+      ? "Загрузить виджет YouTube. При этом Google может получить данные вашего браузера"
+      : "Загрузить виджет Ridero. При этом Ridero может получить данные вашего браузера";
+    btn.addEventListener("click", () => {
+      write(true);
+      restoreAll();
+    });
+    wrap.appendChild(btn);
+    iframe.setAttribute("data-src", src);
+    iframe.removeAttribute("src");
+    iframe.setAttribute("hidden", "");
+    iframe.insertAdjacentElement("beforebegin", wrap);
+  };
+
+  const restoreAll = () => {
+    document.querySelectorAll<HTMLElement>(".mg-embed-ph").forEach((el) => el.remove());
+    document.querySelectorAll<HTMLIFrameElement>("iframe[data-mg-src]").forEach((iframe) => {
+      const src = iframe.dataset.mgSrc || "";
+      if (src) iframe.setAttribute("src", src);
+      iframe.removeAttribute("hidden");
+    });
+  };
+
+  const gateEmbeds = () => {
+    document.querySelectorAll("iframe").forEach((el) => placeholder(el as HTMLIFrameElement));
+  };
+
+  const showBanner = (on: boolean) => {
+    const box = document.getElementById("mg-cookie-banner");
+    if (box) box.hidden = !on;
+  };
+
+  const apply = (c: Consent | null) => {
+    if (!c) { gateEmbeds(); showBanner(true); return; }
+    showBanner(false);
+    if (c.optional) restoreAll();
+    else gateEmbeds();
+  };
+
+  const boot = () => {
+    const nec = document.getElementById("mg-cookie-necessary");
+    const acc = document.getElementById("mg-cookie-accept");
+    if (nec && !(nec as any)._mgBound) {
+      (nec as any)._mgBound = true;
+      nec.addEventListener("click", () => { write(false); apply(read()); });
+    }
+    if (acc && !(acc as any)._mgBound) {
+      (acc as any)._mgBound = true;
+      acc.addEventListener("click", () => { write(true); apply(read()); });
+    }
+    apply(read());
+  };
+
+  document.addEventListener("astro:page-load", boot);
+  if (document.readyState !== "loading") boot();
+</script>
+
+<style is:global>
+  .mg-cookie-banner {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 80;
+    padding: 12px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    pointer-events: none;
+  }
+  .mg-cookie-inner {
+    pointer-events: auto;
+    max-width: 980px;
+    margin: 0 auto;
+    display: flex;
+    align-items: flex-end;
+    gap: 16px 24px;
+    padding: 16px 18px;
+    background: linear-gradient(180deg, rgba(22, 14, 20, 0.97), rgba(10, 6, 10, 0.98));
+    border: 1px solid var(--gold-border, #c9a86c);
+    border-radius: 10px;
+    box-shadow: 0 8px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(201, 168, 108, 0.15);
+    color: var(--text-main, #efe6d6);
+    font-family: "Exo 2", system-ui, sans-serif;
+  }
+  .mg-cookie-copy { flex: 1; min-width: 0; }
+  .mg-cookie-title {
+    margin: 0 0 6px;
+    font-family: Cinzel, serif;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-size: 0.82rem;
+    color: var(--accent-gold, #c9a86c);
+  }
+  .mg-cookie-text { margin: 0; font-size: 0.86rem; line-height: 1.45; color: var(--text-muted, #cbbba8); }
+  .mg-cookie-text a { color: var(--accent-gold, #c9a86c); }
+  .mg-cookie-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .mg-cookie-link {
+    color: var(--text-muted, #cbbba8);
+    font-size: 0.82rem;
+    padding: 8px 6px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .mg-cookie-link:hover { color: var(--accent-gold, #c9a86c); }
+  .mg-cookie-btn {
+    appearance: none;
+    cursor: pointer;
+    font-family: "Exo 2", system-ui, sans-serif;
+    font-weight: 600;
+    font-size: 0.86rem;
+    line-height: 1.2;
+    min-height: 38px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle, #3a2a32);
+    background: rgba(26, 16, 32, 0.8);
+    color: var(--text-main, #efe6d6);
+    transition: 0.2s ease;
+  }
+  .mg-cookie-btn-ghost:hover {
+    border-color: var(--accent-gold, #c9a86c);
+    color: var(--accent-gold, #c9a86c);
+  }
+  .mg-cookie-btn-gold {
+    background: linear-gradient(135deg, #c9a86c 0%, #8a6a32 100%);
+    border-color: #e8d09a;
+    color: #1a1008;
+  }
+  .mg-cookie-btn-gold:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .mg-embed-ph {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 180px;
+    width: 100%;
+    padding: 20px;
+    text-align: center;
+    background: rgba(12, 8, 12, 0.85);
+    border: 1px dashed rgba(201, 168, 108, 0.4);
+    color: #cbbba8;
+    font-family: "Exo 2", system-ui, sans-serif;
+    font-size: 0.9rem;
+  }
+  @media (max-width: 720px) {
+    .mg-cookie-inner { flex-direction: column; align-items: stretch; }
+    .mg-cookie-actions { justify-content: stretch; }
+    .mg-cookie-actions .mg-cookie-btn { flex: 1; }
+  }
+</style>

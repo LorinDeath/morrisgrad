@@ -73,7 +73,12 @@ const contestInfo = {
         <div class="char-count"><span id="counter">0</span> знаков</div>
       </div>
 
-      <button type="submit" id="submit-btn" class="submit-button">
+      <label class="consent-row">
+        <input type="checkbox" id="consent-input" name="consent" required title="Подтвердить согласие на обработку персональных данных, чтобы отправить заявку" />
+        <span>Я даю <a href="/soglasie" title="Открыть текст согласия на обработку персональных данных" target="_blank" rel="noopener">согласие на обработку персональных данных</a> и принимаю <a href="/privacy" title="Открыть политику обработки персональных данных" target="_blank" rel="noopener">политику</a>.</span>
+      </label>
+
+      <button type="submit" id="submit-btn" class="submit-button" title="Отправить заявку на литературный конкурс">
         <span class="btn-text">Отправить заявку</span>
         <span class="btn-loader" style="display: none;">Отправка...</span>
       </button>
@@ -141,8 +146,14 @@ const contestInfo = {
     const text = (formData.get('text') as string)?.trim();
 
     // Валидация без потери данных
+    const consent = (document.getElementById('consent-input') as HTMLInputElement)?.checked;
     if (!author || !name || !text) {
       showModal('Ошибка заполнения', 'Все поля должны быть заполнены перед отправкой.');
+      return;
+    }
+
+    if (!consent) {
+      showModal('Нужно согласие', 'Чтобы отправить заявку, подтвердите согласие на обработку персональных данных.');
       return;
     }
 
@@ -354,4 +365,16 @@ const contestInfo = {
   .modal-btn:hover {
     background: #3f3f46;
   }
+
+  .consent-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 0 0 1.2rem;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    color: var(--text-muted, #cbbba8);
+  }
+  .consent-row input { margin-top: 4px; flex-shrink: 0; }
+  .consent-row a { color: var(--accent-gold, #c9a86c); }
 </style>
